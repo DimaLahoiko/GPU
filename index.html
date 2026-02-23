@@ -1,0 +1,1128 @@
+<!DOCTYPE html>
+<html lang="uk">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover, user-scalable=no">
+<meta name="theme-color" content="#0000AA">
+<title>AMI BIOS - GPU SETUP UTILITY</title>
+<style>
+@import url('https://fonts.googleapis.com/css2?family=VT323&family=Share+Tech+Mono&display=swap');
+
+:root {
+  --bg:#0000AA; --bg2:#000080; --border:#AAAAAA;
+  --white:#FFFFFF; --yellow:#FFFF55; --cyan:#55FFFF;
+  --green:#55FF55; --red:#FF5555; --gray:#AAAAAA;
+  --hbg:#AAAAAA; --hfg:#000000; --tap:48px;
+}
+*{margin:0;padding:0;box-sizing:border-box;-webkit-tap-highlight-color:transparent;}
+html{touch-action:manipulation;}
+body{
+  background:var(--bg);color:var(--white);
+  font-family:'VT323','Share Tech Mono',monospace;
+  font-size:clamp(14px,3.5vw,18px);line-height:1.3;
+  min-height:100dvh;display:flex;flex-direction:column;
+  padding:env(safe-area-inset-top,0) env(safe-area-inset-right,0) env(safe-area-inset-bottom,0) env(safe-area-inset-left,0);
+  overflow-x:hidden;
+  background-image:repeating-linear-gradient(0deg,rgba(0,0,0,0.07) 0px,rgba(0,0,0,0.07) 1px,transparent 1px,transparent 4px);
+}
+
+/* BOOT */
+#boot{position:fixed;inset:0;background:#000;color:#AAA;font-family:'VT323',monospace;font-size:clamp(13px,3vw,16px);padding:20px;z-index:9999;overflow:hidden;}
+.bl{opacity:0;animation:bShow .05s ease forwards;white-space:pre-wrap;}
+@keyframes bShow{to{opacity:1;}}
+
+/* APP */
+#app{display:none;flex-direction:column;min-height:100dvh;max-width:920px;margin:0 auto;padding:4px 6px;}
+@media(min-width:600px){#app{padding:8px 12px;}}
+
+/* TOP BAR */
+.topbar{background:var(--hbg);color:var(--hfg);display:flex;justify-content:space-between;align-items:center;padding:2px 8px;font-size:clamp(12px,2.8vw,16px);flex-wrap:wrap;gap:4px;}
+.topbar-r{display:flex;gap:12px;flex-wrap:wrap;}
+.hval{background:#000;color:#fff;padding:0 5px;}
+.hval.y{background:var(--hbg);color:var(--hfg);}
+
+/* TABS */
+.tabs{background:var(--bg2);border:1px solid var(--border);display:flex;overflow-x:auto;scrollbar-width:none;}
+.tabs::-webkit-scrollbar{display:none;}
+.tab{padding:3px 12px;color:var(--white);font-size:clamp(12px,2.8vw,16px);white-space:nowrap;border-right:1px solid var(--border);cursor:pointer;flex-shrink:0;}
+.tab.active{background:var(--hbg);color:var(--hfg);}
+
+/* BODY GRID */
+.grid{display:grid;grid-template-columns:1fr;gap:4px;flex:1;margin-top:4px;}
+@media(min-width:640px){.grid{grid-template-columns:2fr 1fr;}}
+
+/* PANEL */
+.panel{background:var(--bg2);border:2px solid var(--border);overflow:hidden;}
+.ptitle{background:var(--hbg);color:var(--hfg);padding:2px 8px;font-size:clamp(12px,2.8vw,16px);display:flex;justify-content:space-between;}
+.pbody{padding:8px 10px;overflow-y:auto;}
+
+/* BIOS ROWS */
+.brow{display:flex;justify-content:space-between;padding:3px 0;border-bottom:1px solid rgba(170,170,170,0.15);font-size:clamp(11px,2.8vw,15px);gap:8px;align-items:center;}
+.blbl{color:var(--cyan);flex:1;min-width:80px;}
+.bval{color:var(--yellow);text-align:right;white-space:nowrap;}
+.bval.ok{color:var(--green);}
+.bval.warn{color:var(--red);}
+.bval.blink{animation:blnk 1s step-end infinite;}
+@keyframes blnk{0%,100%{opacity:1}50%{opacity:0}}
+
+/* PROGRESS */
+.prow{display:flex;gap:3px;flex-wrap:wrap;}
+.pblk{width:clamp(18px,4vw,24px);height:clamp(18px,4vw,24px);background:var(--gray);border:1px solid #555;display:flex;align-items:center;justify-content:center;font-size:clamp(10px,2.2vw,13px);color:#000;flex-shrink:0;}
+.pblk.done{background:var(--green);}
+.pblk.fail{background:var(--red);color:#000;}
+.pblk.curr{background:var(--yellow);animation:blnk .8s step-end infinite;}
+.pblk.todo{background:#333;color:#777;}
+
+/* BADGES */
+.brow-b{display:flex;flex-wrap:wrap;gap:4px;margin:4px 0;}
+.badge{background:#000;border:1px solid var(--yellow);color:var(--yellow);padding:2px 7px;font-size:clamp(10px,2.3vw,13px);animation:bpop .3s ease;}
+@keyframes bpop{from{transform:scale(0);opacity:0}70%{transform:scale(1.1)}to{transform:scale(1);opacity:1}}
+
+/* STORY + Q */
+.story{color:var(--cyan);font-size:clamp(12px,3vw,16px);margin-bottom:8px;line-height:1.5;border-left:2px solid var(--cyan);padding-left:8px;}
+.sep{color:var(--gray);font-size:clamp(10px,2.2vw,13px);padding:3px 0;letter-spacing:1px;}
+.qtext{color:var(--white);font-size:clamp(13px,3.2vw,17px);margin-bottom:8px;line-height:1.5;font-weight:bold;}
+
+/* HINT */
+.hintbox{display:none;border:1px solid var(--yellow);color:var(--yellow);padding:6px 10px;font-size:clamp(11px,2.8vw,15px);margin:6px 0;background:rgba(85,85,0,0.25);line-height:1.5;}
+.hintbox.show{display:block;}
+
+/* FEEDBACK */
+.fb{display:none;border:1px solid;padding:8px 10px;font-size:clamp(12px,3vw,16px);margin-top:8px;line-height:1.5;}
+.fb.ok{display:block;border-color:var(--green);color:var(--green);background:rgba(0,85,0,0.3);}
+.fb.err{display:block;border-color:var(--red);color:var(--red);background:rgba(85,0,0,0.3);}
+
+/* OPTIONS */
+.opts{display:flex;flex-direction:column;gap:3px;margin-top:6px;}
+.obtn{
+  background:var(--bg2);border:1px solid var(--gray);color:var(--white);
+  padding:8px 10px;min-height:var(--tap);text-align:left;cursor:pointer;
+  font-family:'VT323',monospace;font-size:clamp(13px,3vw,17px);line-height:1.4;
+  display:flex;align-items:center;gap:10px;width:100%;touch-action:manipulation;
+  transition:background .08s;
+}
+.obtn:not(:disabled):active{background:rgba(85,255,255,0.15);}
+.obtn.correct{background:var(--green)!important;color:#000!important;border-color:var(--green)!important;}
+.obtn.wrong{background:var(--red)!important;color:#000!important;border-color:var(--red)!important;animation:wsh .35s ease;}
+@keyframes wsh{0%,100%{transform:translateX(0)}25%{transform:translateX(-4px)}75%{transform:translateX(4px)}}
+.okey{color:var(--yellow);min-width:26px;flex-shrink:0;}
+.obtn.correct .okey,.obtn.wrong .okey{color:inherit;}
+
+/* BIOS BUTTONS */
+.biobtn{background:var(--hbg);color:var(--hfg);border:2px outset #CCC;padding:5px 14px;font-family:'VT323',monospace;font-size:clamp(13px,3vw,17px);cursor:pointer;min-height:var(--tap);min-width:100px;touch-action:manipulation;letter-spacing:1px;display:inline-flex;align-items:center;justify-content:center;}
+.biobtn:active{border-style:inset;}
+.biobtn.prim{background:#005500;color:#fff;border-color:#00AA00;}
+.biobtn.hint{background:#555500;color:var(--yellow);border-color:#AAAA00;font-size:clamp(11px,2.5vw,14px);min-width:auto;min-height:38px;margin-bottom:6px;}
+.btns{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px;}
+
+/* ORDER */
+.olist{display:flex;flex-direction:column;gap:3px;margin-top:6px;}
+.oitem{background:var(--bg2);border:1px solid var(--gray);padding:8px 10px;min-height:var(--tap);display:flex;align-items:center;gap:8px;cursor:grab;user-select:none;touch-action:none;font-family:'VT323',monospace;font-size:clamp(12px,3vw,16px);line-height:1.4;color:var(--white);}
+.oitem:active{cursor:grabbing;}
+.oitem.dg{opacity:.3;border-color:var(--cyan);}
+.oitem.hov{background:rgba(85,255,255,0.1);border-color:var(--cyan);}
+.onum{color:var(--yellow);min-width:22px;flex-shrink:0;}
+.ohnd{color:var(--gray);font-size:18px;flex-shrink:0;}
+.oarr{display:flex;flex-direction:column;gap:2px;margin-left:4px;flex-shrink:0;}
+.oab{background:var(--bg);border:1px solid var(--gray);color:var(--cyan);font-family:'VT323',monospace;font-size:15px;padding:1px 8px;cursor:pointer;line-height:1;touch-action:manipulation;min-height:22px;}
+.oab:active{background:var(--bg2);}
+
+/* PARTS GRID */
+.pgrid{display:grid;grid-template-columns:repeat(2,1fr);gap:5px;margin-top:6px;}
+@media(min-width:480px){.pgrid{grid-template-columns:repeat(4,1fr);}}
+.pbtn{background:var(--bg2);border:2px solid var(--gray);padding:10px 6px;cursor:pointer;text-align:center;min-height:86px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;touch-action:manipulation;font-family:'VT323',monospace;}
+.pbtn:active{border-style:inset;}
+.pbtn .pi{font-size:clamp(22px,6vw,30px);}
+.pbtn .pn{font-size:clamp(10px,2.5vw,14px);color:var(--cyan);line-height:1.2;}
+.pbtn small{font-size:clamp(9px,2vw,11px);color:var(--gray);line-height:1.2;}
+.pbtn.sel{border-color:var(--green);background:rgba(0,85,0,0.3);}
+.pbtn.wp{border-color:var(--red);background:rgba(85,0,0,0.3);animation:wsh .35s;}
+
+/* MATCH */
+.mwrap{display:flex;flex-direction:column;gap:8px;margin-top:6px;}
+@media(min-width:600px){.mwrap{display:grid;grid-template-columns:1fr 28px 1fr;align-items:start;}}
+.mcol{display:flex;flex-direction:column;gap:4px;}
+.marr{color:var(--cyan);text-align:center;font-size:clamp(16px,4vw,24px);padding-top:20px;}
+.mlbl{color:var(--yellow);font-size:clamp(10px,2.2vw,13px);margin-bottom:3px;letter-spacing:1px;}
+.mitem{background:var(--bg2);border:1px solid var(--gray);padding:10px 10px;min-height:46px;font-size:clamp(11px,2.8vw,15px);cursor:pointer;display:flex;align-items:center;justify-content:center;text-align:center;line-height:1.4;touch-action:manipulation;font-family:'VT323',monospace;color:var(--white);}
+.mitem:active{background:rgba(85,255,255,0.1);}
+.mitem.sel{background:var(--hbg);color:var(--hfg);border-color:var(--white);}
+.mitem.mat{border-color:var(--green);color:var(--green);background:rgba(0,85,0,.3);pointer-events:none;}
+.mitem.wrg{border-color:var(--red);background:rgba(85,0,0,.3);}
+
+/* TEMP */
+.tempwrap{margin:6px 0;}
+.trow{margin-bottom:8px;}
+.thead{display:flex;justify-content:space-between;color:var(--gray);font-size:clamp(10px,2.5vw,13px);margin-bottom:3px;}
+.tbarbg{background:#000;border:1px solid var(--gray);height:clamp(20px,5vw,26px);}
+.tbarfill{height:100%;display:flex;align-items:center;justify-content:flex-end;padding-right:6px;transition:width 1s ease;}
+.tbarval{font-size:clamp(11px,2.5vw,14px);font-weight:bold;color:#000;}
+
+/* TERMINAL */
+.term{background:#000;border:1px solid #333;padding:10px 12px;font-size:clamp(11px,2.8vw,15px);line-height:1.9;overflow-x:auto;-webkit-overflow-scrolling:touch;margin:6px 0;}
+.tpr{color:var(--green);}
+.tot{color:#AAA;white-space:pre;}
+
+/* NAV BAR */
+.navbar{background:var(--hbg);color:var(--hfg);padding:3px 8px;font-size:clamp(11px,2.5vw,14px);display:flex;justify-content:space-between;flex-wrap:wrap;gap:4px;border-top:1px solid #666;margin-top:auto;}
+.nk{background:#000;color:var(--white);padding:1px 6px;margin-right:3px;border:1px solid #888;}
+
+/* RESULT */
+.reswrap{text-align:center;padding:16px 8px;}
+.resasc{color:var(--green);font-size:clamp(11px,2.5vw,14px);line-height:1.3;white-space:pre;display:block;margin:0 auto 12px;}
+.resgr{font-size:clamp(18px,5vw,30px);margin:8px 0;}
+.ressc{font-size:clamp(28px,7vw,48px);color:var(--cyan);}
+.resmsg{color:var(--white);font-size:clamp(13px,3vw,17px);margin:10px 0;}
+.resgrid{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin:12px 0;}
+.rescell{background:var(--bg);border:1px solid var(--gray);padding:8px 4px;}
+.resnum{font-size:clamp(20px,5vw,30px);color:var(--green);}
+.reslbl{font-size:clamp(9px,2vw,12px);color:var(--gray);margin-top:2px;}
+
+::-webkit-scrollbar{width:5px;height:5px;}
+::-webkit-scrollbar-track{background:#000;}
+::-webkit-scrollbar-thumb{background:#555;}
+
+@keyframes flt{0%,100%{transform:translateY(0)}50%{transform:translateY(-8px)}}
+.cursor{display:inline-block;background:var(--cyan);width:10px;height:1em;vertical-align:middle;animation:blnk .6s step-end infinite;margin-left:2px;}
+</style>
+</head>
+<body>
+
+<!-- INTRO SCREEN -->
+<div id="intro" style="display:flex;flex-direction:column;min-height:100dvh;max-width:920px;margin:0 auto;padding:4px 6px;">
+
+  <!-- Header -->
+  <div class="topbar">
+    <span>AMI BIOS — GPU SETUP UTILITY v2.11</span>
+    <span style="color:#000;font-size:clamp(10px,2.5vw,13px);letter-spacing:1px">[ PRESS START TO BEGIN ]</span>
+  </div>
+
+  <div class="tabs">
+    <div class="tab active">INTRO</div>
+    <div class="tab">MAIN</div>
+    <div class="tab">ADVANCED</div>
+    <div class="tab">POWER</div>
+    <div class="tab">BOOT</div>
+    <div class="tab">DIAGNOSTIC</div>
+  </div>
+
+  <div class="grid" style="flex:1;">
+
+    <!-- LEFT: LEGEND -->
+    <div class="panel">
+      <div class="ptitle">
+        <span>▶ MISSION BRIEFING</span>
+        <span style="color:#000">GPU UPGRADE QUEST</span>
+      </div>
+      <div class="pbody" style="padding:14px 16px;">
+
+        <div style="text-align:center;font-size:clamp(36px,10vw,64px);margin:10px 0;animation:flt 2s ease-in-out infinite;">📦</div>
+
+        <div style="background:var(--bg);border:1px solid var(--border);padding:12px 14px;margin-bottom:14px;">
+          <div style="color:var(--yellow);font-size:clamp(10px,2.5vw,13px);letter-spacing:3px;margin-bottom:10px;">▶ SCENARIO LOG</div>
+          <div id="typewriter" style="color:var(--cyan);font-size:clamp(13px,3.2vw,17px);line-height:1.9;min-height:120px;"></div>
+          <span class="cursor" id="tw-cursor"></span>
+        </div>
+
+        <div style="background:var(--bg);border:1px solid var(--border);padding:10px 14px;margin-bottom:14px;">
+          <div style="color:var(--yellow);font-size:clamp(10px,2.5vw,13px);letter-spacing:3px;margin-bottom:8px;">▶ MISSION OBJECTIVES</div>
+          <div style="display:flex;flex-direction:column;gap:5px;" id="obj-list"></div>
+        </div>
+
+        <div id="start-area" style="display:none;text-align:center;margin-top:10px;">
+          <button class="biobtn prim" id="start-btn" style="font-size:clamp(15px,4vw,22px);padding:12px 40px;min-height:56px;letter-spacing:3px;width:100%;">
+            ▶ РОЗПОЧАТИ МІСІЮ [Enter]
+          </button>
+          <div style="color:var(--gray);font-size:clamp(10px,2.2vw,13px);margin-top:8px;">Натисни Enter або торкнись кнопки щоб почати</div>
+        </div>
+
+      </div>
+    </div>
+
+    <!-- RIGHT: SPECS -->
+    <div style="display:flex;flex-direction:column;gap:4px;">
+
+      <div class="panel">
+        <div class="ptitle"><span>▶ PLAYER LOADOUT</span></div>
+        <div class="pbody">
+          <div class="brow"><span class="blbl">Стартові очки</span><span class="bval ok">0 PTS</span></div>
+          <div class="brow"><span class="blbl">Життя</span><span class="bval" style="color:#FF5555">♥♥♥♥</span></div>
+          <div class="brow"><span class="blbl">Місій</span><span class="bval">7</span></div>
+          <div class="brow"><span class="blbl">Підказки</span><span class="bval ok">ДОСТУПНІ</span></div>
+          <div class="brow"><span class="blbl">Мін. оцінка</span><span class="bval warn">6 / 12</span></div>
+        </div>
+      </div>
+
+      <div class="panel">
+        <div class="ptitle"><span>▶ GRADING TABLE</span></div>
+        <div class="pbody">
+          <div class="brow"><span class="blbl">0 помилок</span><span class="bval ok">12 — ВІДМІННО</span></div>
+          <div class="brow"><span class="blbl">1 помилка</span><span class="bval ok">10 — ВІДМІННО</span></div>
+          <div class="brow"><span class="blbl">2 помилки</span><span class="bval" style="color:var(--cyan)">8 — ДОБРЕ</span></div>
+          <div class="brow"><span class="blbl">3+ помилки</span><span class="bval warn">6 — ЗАДОВІЛЬНО</span></div>
+        </div>
+      </div>
+
+      <div class="panel">
+        <div class="ptitle"><span>▶ CONTROLS</span></div>
+        <div class="pbody">
+          <div class="brow"><span class="blbl">[1-4] або [A-D]</span><span class="bval">Відповідь</span></div>
+          <div class="brow"><span class="blbl">[F1]</span><span class="bval warn">Підказка (-5 pts)</span></div>
+          <div class="brow"><span class="blbl">[Enter]</span><span class="bval ok">Підтвердити</span></div>
+        </div>
+      </div>
+
+    </div>
+  </div>
+
+  <div class="navbar">
+    <span><span class="nk">Enter</span>Start Mission  <span class="nk">F1</span>Help</span>
+    <span>GPU UPGRADE QUEST v2.11</span>
+  </div>
+</div>
+
+<!-- APP -->
+<div id="app">
+  <div class="topbar">
+    <span>AMI BIOS — GPU SETUP UTILITY v2.11</span>
+    <div class="topbar-r">
+      <span>SCORE: <span class="hval" id="score">0</span></span>
+      <span>LIVES: <span id="lives" style="color:#FF0000">♥♥♥♥</span></span>
+    </div>
+  </div>
+
+  <div class="tabs" id="tabs">
+    <div class="tab active" id="t-MAIN">MAIN</div>
+    <div class="tab" id="t-ADVANCED">ADVANCED</div>
+    <div class="tab" id="t-POWER">POWER</div>
+    <div class="tab" id="t-BOOT">BOOT</div>
+    <div class="tab" id="t-DIAGNOSTIC">DIAGNOSTIC</div>
+    <div class="tab" id="t-EXIT">EXIT</div>
+  </div>
+
+  <div class="grid">
+
+    <!-- LEFT PANEL -->
+    <div class="panel" id="main-panel">
+      <div class="ptitle">
+        <span id="plabel">▶ SYSTEM CONFIGURATION</span>
+        <span id="ptag" style="color:#000">MISSION 1/7</span>
+      </div>
+      <div class="pbody" id="mbody"></div>
+    </div>
+
+    <!-- RIGHT PANELS -->
+    <div style="display:flex;flex-direction:column;gap:4px;">
+
+      <div class="panel">
+        <div class="ptitle"><span>▶ MISSION PROGRESS</span></div>
+        <div class="pbody">
+          <div class="prow" id="prow"></div>
+          <div style="color:var(--gray);font-size:clamp(10px,2.2vw,13px);margin-top:5px" id="plbl">Місія 1 з 7</div>
+        </div>
+      </div>
+
+
+
+    </div>
+  </div>
+
+  <div class="navbar">
+    <span><span class="nk">↑↓</span>Select  <span class="nk">Enter</span>Confirm  <span class="nk">F1</span>Hint  <span class="nk">1-4</span>Answer</span>
+    <span><span class="nk">F10</span>Save&amp;Exit  <span class="nk">ESC</span>Discard</span>
+  </div>
+</div>
+
+<script>
+document.getElementById('app').style.display = 'none';
+
+// ── INTRO ─────────────────────────────────────────────────
+const LEGEND = 'Уяви: ти нарешті накопив гроші на нову відеокарту. Коробка лежить перед тобою. Друзі чекають на вечірній сеанс гри. Твоє завдання — встановити карту, налаштувати систему і переконатися, що все працює ідеально. Поїхали!';
+
+const OBJECTIVES = [
+  '[ 1 ] Підготуватись до безпечного встановлення',
+  '[ 2 ] Знайти правильний слот на материнській платі',
+  '[ 3 ] Встановити карту у правильному порядку',
+  '[ 4 ] Підключити живлення',
+  '[ 5 ] Налаштувати BIOS',
+  '[ 6 ] Встановити драйвери',
+  '[ 7 ] Провести стрес-тест і перевірити температуру',
+];
+
+function startIntro() {
+  const tw = document.getElementById('typewriter');
+  const cursor = document.getElementById('tw-cursor');
+  const objList = document.getElementById('obj-list');
+  const startArea = document.getElementById('start-area');
+
+  let i = 0;
+  const speed = 22; // ms per char
+
+  function typeNext() {
+    if (i < LEGEND.length) {
+      tw.textContent += LEGEND[i++];
+      setTimeout(typeNext, speed);
+    } else {
+      // Hide cursor from text, show objectives one by one
+      cursor.style.display = 'none';
+      let oi = 0;
+      function showObj() {
+        if (oi < OBJECTIVES.length) {
+          const d = document.createElement('div');
+          d.style.cssText = 'color:var(--green);font-size:clamp(11px,2.8vw,15px);opacity:0;transition:opacity .3s';
+          d.textContent = OBJECTIVES[oi++];
+          objList.appendChild(d);
+          setTimeout(() => d.style.opacity = '1', 30);
+          setTimeout(showObj, 200);
+        } else {
+          // Show start button
+          startArea.style.display = 'block';
+        }
+      }
+      setTimeout(showObj, 300);
+    }
+  }
+  typeNext();
+
+  // Start button
+  document.getElementById('start-btn').addEventListener('click', startGame);
+  document.addEventListener('keydown', function onEnter(e) {
+    if (e.key === 'Enter' && document.getElementById('intro').style.display !== 'none') {
+      document.removeEventListener('keydown', onEnter);
+      startGame();
+    }
+  });
+}
+
+function startGame() {
+  document.getElementById('intro').style.display = 'none';
+  document.getElementById('app').style.display = 'flex';
+  init();
+}
+
+window.addEventListener('DOMContentLoaded', startIntro);
+
+// ── STATE ────────────────────────────────────────────────
+const S = {score:0,level:0,lives:4,mistakes:0,correct:0,hints:0,badges:[],results:[]};
+
+// ── LEVELS ───────────────────────────────────────────────
+const LVL = [
+  {
+    tab:'MAIN', lbl:'SAFETY CHECK', tag:'MISSION 1/7',
+    story:'Ти тримаєш в руках нову відеокарту RTX. Один неправильний крок — і статичний розряд знищить карту назавжди.',
+    type:'choice',
+    q:'Що ОБОВ\'ЯЗКОВО треба зробити ПЕРШИМ перед встановленням?',
+    hint:'Статична електрика може знищити компоненти. Є спеціальний захисний аксесуар.',
+    opts:[
+      {t:'Продути корпус балончиком стиснутого повітря',c:false},
+      {t:'Одягнути антистатичний браслет та заземлитись',c:true},
+      {t:'Нанести термопасту на відеокарту',c:false},
+      {t:'Від\'єднати монітор від старої карти',c:false},
+    ],
+    ok:'[ OK ] Антистатичний браслет відводить заряд від тіла. Без нього один дотик може знищити електроніку. Після — вимикаємо ПК та знеструмлюємо!',
+    err:'[ ERROR ] Спочатку захисти компоненти від статики! Одягни антистатичний браслет.',
+    sys:{'si-gpu':{v:'PROTECTED',c:'ok'}}
+  },
+  {
+    tab:'ADVANCED', lbl:'HARDWARE INSTALL', tag:'MISSION 2/7',
+    story:'Ти відкрив корпус. Перед тобою материнська плата з кількома слотами розширення різного розміру.',
+    type:'parts',
+    q:'В який слот материнської плати треба вставити відеокарту?',
+    hint:'Потрібний слот — найдовший, найближчий до процесора. 16 ліній для максимальної швидкості.',
+    parts:[
+      {ico:'🔵',name:'PCIe x1',lbl:'Короткий слот',c:false},
+      {ico:'🟢',name:'PCIe x16',lbl:'Найдовший слот',c:true},
+      {ico:'🟡',name:'DIMM',lbl:'Для RAM',c:false},
+      {ico:'🔴',name:'M.2',lbl:'Для SSD',c:false},
+    ],
+    ok:'[ OK ] PCIe x16 — правильний вибір! 16 ліній PCI Express забезпечують максимальну пропускну здатність між GPU та CPU.',
+    err:'[ ERROR ] Невірний слот! PCIe x16 — найдовший роз\'єм на платі, найближчий до CPU.',
+    sys:{'si-pcie':{v:'GPU INSERTED',c:'ok'}}
+  },
+  {
+    tab:'ADVANCED', lbl:'INSTALL SEQUENCE', tag:'MISSION 3/7',
+    story:'Час встановлювати карту! Порядок кроків критично важливий. Невірна послідовність може пошкодити обладнання.',
+    type:'order',
+    q:'Розстав кроки встановлення у ПРАВИЛЬНОМУ порядку:',
+    hint:'Спочатку заглушки, потім карта, фіксатор, гвинти. Живлення — ЗАВЖДИ останнє.',
+    items:[
+      {id:'a',t:'🔌 Підключити кабелі живлення'},
+      {id:'b',t:'🔩 Зняти заглушки корпусу навпроти PCIe'},
+      {id:'c',t:'✅ Перевірити клацання фіксатора'},
+      {id:'d',t:'🎯 Вставити карту в PCIe x16'},
+      {id:'e',t:'🔧 Закріпити карту гвинтами'},
+    ],
+    cor:['b','d','c','e','a'],
+    ok:'[ OK ] Ідеально! Заглушки → Карта → Фіксатор → Гвинти → Живлення. Кабелі живлення підключаються ОСТАННІМИ!',
+    err:'[ ERROR ] Невірний порядок! Заглушки → Карта → Фіксатор → Гвинти → тільки потім Живлення.',
+    sys:{}
+  },
+  {
+    tab:'POWER', lbl:'POWER CONNECTOR', tag:'MISSION 4/7',
+    story:'Карта встановлена та закріплена. Але RTX 3080 потребує додаткового живлення від блоку живлення.',
+    type:'choice',
+    q:'Які конектори потрібні для живлення RTX 3080?',
+    hint:'Потужні карти мають власні роз\'єми. Материнська плата дає лише 75W через слот.',
+    opts:[
+      {t:'4-pin Molex конектор від блоку живлення',c:false},
+      {t:'SATA-кабель від блоку живлення',c:false},
+      {t:'Два 8-pin PCIe конектори від блоку живлення',c:true},
+      {t:'24-pin ATX кабель материнської плати',c:false},
+    ],
+    ok:'[ OK ] Вірно! RTX 3080 потребує два 8-pin PCIe конектори. НІКОЛИ не використовуй перехідники Molex→PCIe — це пожежонебезпечно!',
+    err:'[ ERROR ] Невірно! Відеокарті потрібні 8-pin PCIe кабелі від блоку живлення (2 штуки).',
+    sys:{'si-pcie':{v:'POWERED OK',c:'ok'}}
+  },
+  {
+    tab:'BOOT', lbl:'PRIMARY DISPLAY', tag:'MISSION 5/7',
+    story:'Перший запуск після встановлення. Монітор підключено до нової карти. BIOS не знає яка карта головна.',
+    type:'term',
+    q:'Яке значення встановити для параметра "Primary Display"?',
+    hint:'Треба вказати BIOS що головне відео — PCI Express, а не інтегрована графіка.',
+    term:[
+      {c:'pr',t:'┌────────────────────────────────────────┐'},
+      {c:'pr',t:'│   BIOS SETUP UTILITY — ADVANCED         │'},
+      {c:'pr',t:'├────────────────────────────────────────┤'},
+      {c:'to',t:'│  Chipset Configuration                  │'},
+      {c:'to',t:'│                                         │'},
+      {c:'to',t:'│  Primary Display    [ ??? ]   ◄──       │'},
+      {c:'to',t:'│  iGPU Multi-Mon     [Disabled]          │'},
+      {c:'to',t:'│  PCIe Link Speed    [Auto]              │'},
+      {c:'pr',t:'└────────────────────────────────────────┘'},
+    ],
+    opts:[
+      {t:'Auto  — система сама визначить',c:false},
+      {t:'iGPU  — інтегрована графіка CPU',c:false},
+      {t:'PCIe  — дискретна відеокарта',c:true},
+      {t:'PCI   — застарілий слот',c:false},
+    ],
+    ok:'[ OK ] PCIe встановлено! BIOS тепер знає що відеосигнал іде з дискретної карти. F10 → Save & Exit → Reboot.',
+    err:'[ ERROR ] Встанови "PCIe" щоб система використовувала нову дискретну відеокарту.',
+    sys:{'si-gpu':{v:'PCIe ACTIVE',c:'ok'}}
+  },
+  {
+    tab:'ADVANCED', lbl:'DRIVER INSTALL', tag:'MISSION 6/7',
+    story:'Windows запустилась! В диспетчері пристроїв — "Стандартний VGA адаптер". Час встановити правильні драйвери.',
+    type:'match',
+    q:'З\'єднай виробника відеокарти з правильним джерелом драйверів:',
+    hint:'Завжди офіційні сайти виробника! Ніяких Driver Pack або торентів.',
+    left:['🟢 NVIDIA GeForce','🔴 AMD Radeon','🔵 Intel Arc'],
+    right:['AMD Adrenalin → amd.com','Intel Arc Control → intel.com','NVIDIA GeForce Exp → nvidia.com'],
+    pairs:{0:2,1:0,2:1},
+    ok:'[ OK ] Відмінно! NVIDIA→nvidia.com, AMD→amd.com, Intel→intel.com. Тільки офіційні сайти! Після встановлення — перезавантаж.',
+    err:'[ ERROR ] Невірне з\'єднання! Кожен виробник має свій офіційний сайт.',
+    sys:{'si-drv':{v:'v537.13 OK',c:'ok'},'si-vram':{v:'10240 MB',c:'ok'}}
+  },
+  {
+    tab:'DIAGNOSTIC', lbl:'STRESS TEST', tag:'MISSION 7/7',
+    story:'Драйвери встановлено. Запускаємо FurMark. MSI Afterburner моніторить температуру GPU в реальному часі...',
+    type:'temp',
+    q:'Аналізуй показники температури GPU під навантаженням:',
+    hint:'Безпечна температура GPU під навантаженням: до 85°C. Вище — перевір охолодження.',
+    sc:[
+      {temp:72,lbl:'TEST A',act:'Продовжити тест'},
+      {temp:91,lbl:'TEST B',act:'Перевірити кулер!'},
+      {temp:58,lbl:'TEST C',act:'Відмінно!'},
+    ],
+    q2:'Яка максимально допустима температура GPU під навантаженням?',
+    opts:[
+      {t:'65°C — має бути прохолодно',c:false},
+      {t:'85°C — стандартна безпечна межа',c:true},
+      {t:'100°C — карта витримає',c:false},
+      {t:'50°C — тільки така нормальна',c:false},
+    ],
+    ok:'[ OK ] 85°C — загальноприйнята безпечна межа. Вище 90°C постійно — перевір термоінтерфейс, кулер, вентиляцію корпусу.',
+    err:'[ ERROR ] Невірно! 85°C — безпечна межа. Постійно вище — треба покращити охолодження.',
+    sys:{'si-temp':{v:'72°C OK',c:'ok'}}
+  }
+];
+
+// ── INIT ─────────────────────────────────────────────────
+function init() { buildProg(); render(); setupKeys(); }
+
+function buildProg() {
+  const row = document.getElementById('prow');
+  row.innerHTML = '';
+  LVL.forEach((_,i) => {
+    const b = document.createElement('div');
+    const res = S.results[i]; // 'ok' | 'err' | undefined
+    let cls, txt;
+    if (res === 'ok')       { cls = 'done'; txt = '✓'; }
+    else if (res === 'err') { cls = 'fail'; txt = '✗'; }
+    else if (i === S.level) { cls = 'curr'; txt = (i+1); }
+    else                    { cls = 'todo'; txt = (i+1); }
+    b.className = 'pblk ' + cls;
+    b.textContent = txt;
+    row.appendChild(b);
+  });
+  document.getElementById('plbl').textContent = `Місія ${Math.min(S.level+1,LVL.length)} з ${LVL.length}`;
+}
+
+function updHUD() {
+  document.getElementById('score').textContent = S.score;
+  document.getElementById('lives').textContent = '♥'.repeat(S.lives) + '♡'.repeat(Math.max(0,4-S.lives));
+  buildProg();
+}
+
+function setTab(name) {
+  document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+  const el = document.getElementById('t-' + name);
+  if (el) el.classList.add('active');
+}
+
+function setSys(upd) { /* removed */ }
+
+// ── RENDER ───────────────────────────────────────────────
+// CRITICAL: we build everything with createElement, NEVER use innerHTML+=
+// after appending interactive elements, to avoid destroying event listeners.
+
+function render() {
+  if (S.level >= LVL.length) { showResult(); return; }
+  const lv = LVL[S.level];
+  updHUD();
+  setTab(lv.tab);
+  document.getElementById('plabel').textContent = '▶ ' + lv.lbl;
+  document.getElementById('ptag').textContent = lv.tag;
+
+  const body = document.getElementById('mbody');
+  // Clear safely
+  while (body.firstChild) body.removeChild(body.firstChild);
+
+  // Story
+  body.appendChild(el('div','story',lv.story));
+
+  // Sep
+  body.appendChild(el('div','sep','─────────────────────────────────────────────'));
+
+  // Question
+  body.appendChild(el('div','qtext',lv.q));
+
+  // Hint button
+  const hintBtn = document.createElement('button');
+  hintBtn.className = 'biobtn hint';
+  hintBtn.id = 'hint-btn';
+  hintBtn.textContent = '[F1] ПІДКАЗКА  (-5 pts)';
+  hintBtn.onclick = showHint;
+  body.appendChild(hintBtn);
+
+  // Hint box
+  const hb = document.createElement('div');
+  hb.className = 'hintbox'; hb.id = 'hb';
+  hb.textContent = '▶ ' + lv.hint;
+  body.appendChild(hb);
+
+  // Render by type
+  switch (lv.type) {
+    case 'choice': renderChoice(body, lv); break;
+    case 'parts':  renderParts(body, lv);  break;
+    case 'order':  renderOrder(body, lv);  break;
+    case 'term':   renderTerm(body, lv);   break;
+    case 'match':  renderMatch(body, lv);  break;
+    case 'temp':   renderTemp(body, lv);   break;
+  }
+
+  // Feedback div
+  const fb = document.createElement('div');
+  fb.className = 'fb'; fb.id = 'fb';
+  body.appendChild(fb);
+
+  setTimeout(() => body.scrollTop = 0, 50);
+}
+
+// Helper: create element with class and optional text
+function el(tag, cls, txt) {
+  const e = document.createElement(tag);
+  if (cls) e.className = cls;
+  if (txt !== undefined) e.textContent = txt;
+  return e;
+}
+
+// ── CHOICE ───────────────────────────────────────────────
+function renderChoice(body, lv) {
+  const wrap = el('div','opts');
+  ['A','B','C','D'].forEach((k,i) => {
+    const btn = document.createElement('button');
+    btn.className = 'obtn';
+
+    const keySpan = el('span','okey','['+k+']');
+    btn.appendChild(keySpan);
+    btn.appendChild(document.createTextNode(lv.opts[i].t));
+
+    btn.addEventListener('click', () => {
+      // disable all
+      wrap.querySelectorAll('.obtn').forEach(b => b.disabled = true);
+      // mark correct
+      wrap.querySelectorAll('.obtn').forEach((b,j) => { if(lv.opts[j].c) b.classList.add('correct'); });
+      btn.classList.add(lv.opts[i].c ? 'correct' : 'wrong');
+      lv.opts[i].c ? onCorrect(lv) : onWrong(lv);
+    });
+    wrap.appendChild(btn);
+  });
+  body.appendChild(wrap);
+}
+
+// ── PARTS ────────────────────────────────────────────────
+function renderParts(body, lv) {
+  const g = el('div','pgrid');
+  lv.parts.forEach(p => {
+    const btn = el('div','pbtn');
+    btn.appendChild(el('span','pi',p.ico));
+    btn.appendChild(el('span','pn',p.name));
+    const sm = document.createElement('small');
+    sm.textContent = p.lbl;
+    btn.appendChild(sm);
+
+    btn.addEventListener('click', () => {
+      g.querySelectorAll('.pbtn').forEach(x => x.style.pointerEvents='none');
+      if (p.c) {
+        btn.classList.add('sel');
+        onCorrect(lv);
+      } else {
+        btn.classList.add('wp');
+        g.querySelectorAll('.pbtn')[lv.parts.findIndex(x=>x.c)].classList.add('sel');
+        onWrong(lv);
+      }
+    });
+    g.appendChild(btn);
+  });
+  body.appendChild(g);
+}
+
+// ── ORDER ────────────────────────────────────────────────
+let orderData=[], tdIdx=null, tdEl=null;
+
+function renderOrder(body, lv) {
+  orderData = [...lv.items].sort(() => Math.random() - 0.5);
+  const list = el('div','olist'); list.id='olist';
+  buildOItems(list, lv);
+  body.appendChild(list);
+
+  const btn = document.createElement('button');
+  btn.className = 'biobtn prim';
+  btn.style.marginTop = '8px';
+  btn.textContent = '[Enter] ПЕРЕВІРИТИ';
+  btn.addEventListener('click', () => checkOrder(lv, btn));
+  body.appendChild(btn);
+}
+
+function buildOItems(list, lv) {
+  while (list.firstChild) list.removeChild(list.firstChild);
+  orderData.forEach((item, i) => {
+    const row = el('div','oitem'); row.dataset.i = i;
+
+    const hnd = el('span','ohnd','⠿');
+    const num = el('span','onum',(i+1)+'.');
+    const txt = el('span','',item.t); txt.style.flex='1';
+
+    const arrs = el('span','oarr');
+    const up = el('button','oab','▲');
+    const dn = el('button','oab','▼');
+    up.addEventListener('click', e => { e.stopPropagation(); moveO(i,-1,lv); });
+    dn.addEventListener('click', e => { e.stopPropagation(); moveO(i,1,lv); });
+    arrs.appendChild(up); arrs.appendChild(dn);
+
+    row.appendChild(hnd); row.appendChild(num); row.appendChild(txt); row.appendChild(arrs);
+
+    // Desktop drag
+    row.draggable = true;
+    row.addEventListener('dragstart', () => { row.classList.add('dg'); row._di=i; });
+    row.addEventListener('dragend',   () => row.classList.remove('dg'));
+    row.addEventListener('dragover',  e => { e.preventDefault(); row.classList.add('hov'); });
+    row.addEventListener('dragleave', () => row.classList.remove('hov'));
+    row.addEventListener('drop', e => {
+      e.preventDefault(); row.classList.remove('hov');
+      const src = [...list.querySelectorAll('.oitem')].find(x => x.classList.contains('dg'));
+      if (!src || src===row) return;
+      const si=parseInt(src._di), ti=i;
+      [orderData[si],orderData[ti]]=[orderData[ti],orderData[si]];
+      buildOItems(list,lv);
+    });
+
+    // Touch drag
+    row.addEventListener('touchstart', e => { tdIdx=i; tdEl=row; row.classList.add('dg'); }, {passive:true});
+    row.addEventListener('touchmove', e => {
+      e.preventDefault();
+      const t=e.touches[0], over=document.elementFromPoint(t.clientX,t.clientY)?.closest('.oitem');
+      list.querySelectorAll('.oitem').forEach(x=>x.classList.remove('hov'));
+      if(over&&over!==row) over.classList.add('hov');
+    }, {passive:false});
+    row.addEventListener('touchend', e => {
+      if(tdEl) tdEl.classList.remove('dg');
+      list.querySelectorAll('.oitem').forEach(x=>x.classList.remove('hov'));
+      const t=e.changedTouches[0], tgt=document.elementFromPoint(t.clientX,t.clientY)?.closest('.oitem');
+      if(tgt&&tgt!==tdEl&&!isNaN(tdIdx)){
+        const ti=parseInt(tgt.dataset.i);
+        [orderData[tdIdx],orderData[ti]]=[orderData[ti],orderData[tdIdx]];
+        buildOItems(list,lv);
+      }
+      tdIdx=null; tdEl=null;
+    });
+
+    list.appendChild(row);
+  });
+}
+
+function moveO(idx,dir,lv) {
+  const ni=idx+dir;
+  if(ni<0||ni>=orderData.length) return;
+  [orderData[idx],orderData[ni]]=[orderData[ni],orderData[idx]];
+  buildOItems(document.getElementById('olist'),lv);
+}
+
+function checkOrder(lv,btn) {
+  btn.disabled=true;
+  const ids=orderData.map(x=>x.id);
+  if(JSON.stringify(ids)===JSON.stringify(lv.cor)) {
+    onCorrect(lv);
+  } else {
+    onWrong(lv);
+    const list=document.getElementById('olist');
+    if(list){
+      while(list.firstChild) list.removeChild(list.firstChild);
+      const lbl=el('div','',`[ ПРАВИЛЬНИЙ ПОРЯДОК ]`);
+      lbl.style.cssText='color:var(--yellow);font-size:clamp(11px,2.5vw,14px);margin-bottom:6px';
+      list.appendChild(lbl);
+      lv.cor.map(id=>lv.items.find(x=>x.id===id)).forEach((item,i)=>{
+        const r=el('div','oitem');
+        r.style.cssText='border-color:var(--green);opacity:.8;cursor:default;pointer-events:none';
+        r.appendChild(el('span','onum',`${i+1}.`));
+        r.querySelector('.onum').style.color='var(--green)';
+        r.appendChild(document.createTextNode(item.t));
+        list.appendChild(r);
+      });
+    }
+  }
+}
+
+// ── TERM ─────────────────────────────────────────────────
+function renderTerm(body, lv) {
+  const box = el('div','term');
+  lv.term.forEach(line => {
+    const d = el('div', line.c==='pr'?'tpr':'tot', line.t);
+    box.appendChild(d);
+  });
+  body.appendChild(box);
+  renderChoice(body, lv);
+}
+
+// ── MATCH ────────────────────────────────────────────────
+let mLeft=null, mCor=0;
+
+function renderMatch(body, lv) {
+  mLeft=null; mCor=0;
+  const wrap = el('div','mwrap');
+
+  // Left col
+  const lc = el('div','mcol');
+  lc.appendChild(el('div','mlbl','ВИРОБНИК'));
+  lv.left.forEach((item,i) => {
+    const d = el('div','mitem',item); d.dataset.i=i; d.dataset.s='l';
+    d.addEventListener('click', () => {
+      if(d.classList.contains('mat')) return;
+      document.querySelectorAll('.mitem[data-s="l"]').forEach(x=>x.classList.remove('sel'));
+      d.classList.add('sel'); mLeft={el:d,idx:i};
+    });
+    lc.appendChild(d);
+  });
+
+  const arr = el('div','marr','▶');
+
+  // Right col
+  const rc = el('div','mcol');
+  rc.appendChild(el('div','mlbl','ДЖЕРЕЛО'));
+  [...lv.right.keys()].sort(()=>Math.random()-.5).forEach(oi => {
+    const d = el('div','mitem',lv.right[oi]); d.dataset.oi=oi; d.dataset.s='r';
+    d.addEventListener('click', () => {
+      if(d.classList.contains('mat')||!mLeft) return;
+      const ok = lv.pairs[mLeft.idx]===parseInt(d.dataset.oi);
+      if(ok) {
+        mLeft.el.classList.remove('sel'); mLeft.el.classList.add('mat');
+        d.classList.add('mat'); mCor++; mLeft=null;
+        if(mCor===lv.left.length) setTimeout(()=>onCorrect(lv),300);
+      } else {
+        mLeft.el.classList.add('wrg'); d.classList.add('wrg');
+        setTimeout(()=>{ mLeft.el.classList.remove('wrg','sel'); d.classList.remove('wrg'); mLeft=null; },700);
+        onWrong(lv,true);
+      }
+    });
+    rc.appendChild(d);
+  });
+
+  wrap.appendChild(lc); wrap.appendChild(arr); wrap.appendChild(rc);
+  body.appendChild(wrap);
+}
+
+// ── TEMP ─────────────────────────────────────────────────
+function renderTemp(body, lv) {
+  const tw = el('div','tempwrap');
+  lv.sc.forEach(sc => {
+    const pct=Math.min(100,sc.temp);
+    const col=sc.temp<75?'#007700':sc.temp<88?'#777700':'#770000';
+
+    const row=el('div','trow');
+
+    const hd=el('div','thead');
+    hd.appendChild(el('span','',sc.lbl));
+    hd.appendChild(el('span','',sc.act));
+    row.appendChild(hd);
+
+    const bg=el('div','tbarbg');
+    const fill=el('div','tbarfill');
+    fill.style.cssText=`width:${pct}%;background:${col};`;
+    const val=el('span','tbarval',sc.temp+'°C');
+    fill.appendChild(val); bg.appendChild(fill); row.appendChild(bg);
+    tw.appendChild(row);
+  });
+  body.appendChild(tw);
+
+  body.appendChild(el('div','sep','─────────────────────────────────────────────'));
+  body.appendChild(el('div','qtext',lv.q2));
+  renderChoice(body, lv);
+}
+
+// ── ANSWER HANDLERS ──────────────────────────────────────
+function onCorrect(lv) {
+  S.score += 100; S.correct++;
+  S.results[S.level] = 'ok';
+  setSys(lv.sys);
+  checkBadges();
+  showFb(lv.ok, 'ok', () => { S.level++; render(); });
+}
+
+function onWrong(lv, partial=false) {
+  if(partial) return;
+  S.lives--; S.mistakes++;
+  S.results[S.level] = 'err';
+  updHUD();
+  if(S.lives<=0){
+    showGameOver(lv);
+  } else {
+    showFb('[ ERROR ] '+lv.err+'\n\n⚠ Уважно прочитай правильну відповідь і натисни ПРОДОВЖИТИ.', 'err', ()=>{ S.level++; render(); });
+  }
+}
+
+function showGameOver(lv) {
+  const body = document.getElementById('mbody');
+  while(body.firstChild) body.removeChild(body.firstChild);
+
+  document.getElementById('plabel').textContent = '▶ SYSTEM FAILURE';
+  document.getElementById('ptag').textContent = 'GAME OVER';
+
+  document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+  document.getElementById('t-EXIT').classList.add('active');
+
+  const wrap = el('div','');
+  wrap.style.cssText = 'text-align:center;padding:16px 8px;';
+
+  const skull = el('div','','💀');
+  skull.style.cssText = 'font-size:clamp(50px,14vw,80px);margin:10px 0;animation:blnk .6s step-end infinite;';
+  wrap.appendChild(skull);
+
+  const title = el('div','','[ GAME OVER ]');
+  title.style.cssText = 'font-family:VT323,monospace;font-size:clamp(22px,6vw,40px);color:var(--red);text-shadow:0 0 10px #ff0000;margin:8px 0;';
+  wrap.appendChild(title);
+
+  const sep = el('div','sep','─────────────────────────────────────────────');
+  wrap.appendChild(sep);
+
+  const msg = el('div','');
+  msg.style.cssText = 'color:var(--white);font-size:clamp(13px,3vw,17px);margin:12px 0;line-height:1.7;';
+  msg.textContent = 'Всі 4 серця витрачено. Система відмовила.\nПовтори теорію та спробуй ще раз!';
+  wrap.appendChild(msg);
+
+  const errBox = el('div','');
+  errBox.style.cssText = 'background:rgba(85,0,0,0.4);border:1px solid var(--red);padding:10px 14px;color:var(--red);font-size:clamp(12px,3vw,16px);margin:10px 0;text-align:left;';
+  errBox.textContent = '[ LAST ERROR ] ' + lv.err;
+  wrap.appendChild(errBox);
+
+  // Stats
+  const grid = el('div','resgrid');
+  [[S.correct,'CORRECT'],[S.mistakes,'ERRORS'],[S.hints,'HINTS']].forEach(([n,lab])=>{
+    const c = el('div','rescell');
+    c.appendChild(el('div','resnum', n));
+    c.appendChild(el('div','reslbl', lab));
+    grid.appendChild(c);
+  });
+  wrap.appendChild(grid);
+
+  // Retry button
+  const btns = el('div','btns'); btns.style.justifyContent='center';
+  const rb = document.createElement('button');
+  rb.className = 'biobtn prim';
+  rb.style.cssText = 'margin-top:14px;font-size:clamp(14px,3.5vw,20px);width:100%;';
+  rb.textContent = '[F10] СПРОБУВАТИ ЩЕ РАЗ';
+  rb.addEventListener('click', restart);
+  btns.appendChild(rb);
+  wrap.appendChild(btns);
+
+  body.appendChild(wrap);
+
+  // Enter key → restart
+  document.addEventListener('keydown', function goRetry(e){
+    if(e.key==='Enter' || e.key==='F10'){
+      e.preventDefault();
+      document.removeEventListener('keydown', goRetry);
+      restart();
+    }
+  });
+}
+
+function showFb(msg, type, onNext) {
+  const fb=document.getElementById('fb');
+  if(!fb) return;
+  fb.className='fb '+type;
+
+  // Clear old content
+  while(fb.firstChild) fb.removeChild(fb.firstChild);
+
+  // Message text (preserve newlines)
+  const pre = document.createElement('pre');
+  pre.style.cssText='white-space:pre-wrap;font-family:inherit;font-size:inherit;margin-bottom:14px;';
+  pre.textContent = msg;
+  fb.appendChild(pre);
+
+  // Countdown + Continue button
+  const btnRow = document.createElement('div');
+  btnRow.style.cssText='display:flex;align-items:center;gap:14px;flex-wrap:wrap;margin-top:4px;';
+
+  const contBtn = document.createElement('button');
+  contBtn.className = 'biobtn prim';
+  contBtn.style.cssText='min-height:42px;font-size:clamp(13px,3vw,17px);';
+  contBtn.textContent = '[Enter] ПРОДОВЖИТИ';
+
+  // Countdown label
+
+
+  contBtn.addEventListener('click', () => {
+    if(onNext) onNext();
+  });
+
+  btnRow.appendChild(contBtn);
+  fb.appendChild(btnRow);
+
+  setTimeout(()=>fb.scrollIntoView({behavior:'smooth',block:'nearest'}),80);
+}
+
+function showHint() {
+  const btn = document.getElementById('hint-btn');
+  if (btn) {
+    btn.disabled = true;
+    btn.textContent = '[F1] ПІДКАЗКА  (ВИКОРИСТАНО)';
+    btn.style.opacity = '0.5';
+  }
+  S.hints++; S.score -= 5;
+  const hb = document.getElementById('hb');
+  if (hb) hb.classList.add('show');
+  updHUD();
+}
+
+// ── KEYBOARD ─────────────────────────────────────────────
+function setupKeys() {
+  document.addEventListener('keydown', e => {
+    const map={'1':0,'a':0,'A':0,'2':1,'b':1,'B':1,'3':2,'c':2,'C':2,'4':3,'d':3,'D':3};
+    if(e.key==='F1'){
+      e.preventDefault();
+      const btn = document.getElementById('hint-btn');
+      if (btn && !btn.disabled) showHint();
+      return;
+    }
+    if(e.key==='Enter'){
+      const contBtn=document.querySelector('#fb .biobtn');
+      if(contBtn){ e.preventDefault(); contBtn.click(); return; }
+    }
+    if(map[e.key]!==undefined){
+      const btns=[...document.querySelectorAll('.obtn')].filter(b=>!b.disabled);
+      if(btns[map[e.key]]) btns[map[e.key]].click();
+    }
+  });
+}
+
+// ── BADGES ───────────────────────────────────────────────
+const BADGES=[
+  {id:'boot',  lbl:'⚡ POST PASSED',   fn:s=>s.correct>=1},
+  {id:'safe',  lbl:'🛡 ESD SAFE',      fn:s=>s.level===1&&s.mistakes===0},
+  {id:'nohint',lbl:'🧠 NO HINTS',      fn:s=>s.correct>=3&&s.hints===0},
+  {id:'streak',lbl:'🔥 STREAK ×3',     fn:s=>s.bonus>=3},
+  {id:'master',lbl:'🏆 GPU MASTER',    fn:s=>s.level>=LVL.length-1},
+];
+
+function checkBadges() {
+  BADGES.forEach(b=>{
+    if(!S.badges.includes(b.id)&&b.fn(S)) S.badges.push(b.id);
+  });
+}
+
+// ── RESULT ───────────────────────────────────────────────
+function showResult() {
+  setTab('EXIT');
+  document.getElementById('plabel').textContent='▶ SAVE & EXIT';
+  document.getElementById('ptag').textContent='COMPLETE';
+
+  // Оцінка: 12 балів мінус 2 за кожну помилку, мінімум 6
+  const grade = Math.max(6, 12 - S.mistakes * 2);
+  let gr, gc, asc, msg;
+  if(grade >= 12)     { gr='12 / ВІДМІННО';             gc='var(--green)';  asc=' ██████╗ ██╗  ██╗\n ██╔═══██╗██║ ██╔╝\n ██║   ██║█████╔╝\n ██║   ██║██╔═██╗\n ╚██████╔╝██║  ██╗\n  ╚═════╝ ╚═╝  ╚═╝'; msg='GPU встановлено ідеально! Ти справжній Hardware Master.'; }
+  else if(grade >= 10){ gr=grade+' / ВІДМІННО';          gc='var(--green)';  asc='[ EXCELLENT ]'; msg='Чудовий результат! Лише кілька дрібних помилок.'; }
+  else if(grade >= 7) { gr=grade+' / ДОБРЕ';              gc='var(--cyan)';   asc='[ PASS ]';      msg='Хороший результат! Ще трохи практики.'; }
+  else                { gr='6 / ЗАДОВІЛЬНО';              gc='var(--yellow)'; asc='[ FAIR ]';      msg='Непогано, але є що повторити. Пройди ще раз!'; }
+
+  const body=document.getElementById('mbody');
+  while(body.firstChild) body.removeChild(body.firstChild);
+
+  const wrap=el('div','reswrap');
+
+  const pre=document.createElement('pre');
+  pre.className='resasc'; pre.style.color=gc; pre.textContent=asc;
+  wrap.appendChild(pre);
+
+  const grEl=el('div','resgr',`ОЦІНКА: ${gr}`); grEl.style.color=gc;
+  wrap.appendChild(grEl);
+
+  wrap.appendChild(el('div','ressc',S.score+' PTS'));
+  wrap.appendChild(el('div','resmsg',msg));
+
+  const grid=el('div','resgrid');
+  [[S.correct,'CORRECT'],[S.mistakes,'ERRORS'],[S.hints,'HINTS']].forEach(([n,l])=>{
+    const c=el('div','rescell');
+    c.appendChild(el('div','resnum',n));
+    c.appendChild(el('div','reslbl',l));
+    grid.appendChild(c);
+  });
+  wrap.appendChild(grid);
+
+  if(S.badges.length){
+    const bl=el('div','','ACHIEVEMENTS:');
+    bl.style.cssText='color:var(--yellow);font-size:clamp(11px,2.3vw,14px);margin-top:10px';
+    wrap.appendChild(bl);
+    const br=el('div','brow-b'); br.style.justifyContent='center';
+    S.badges.forEach(id=>{
+      const b=BADGES.find(x=>x.id===id);
+      if(b) br.appendChild(el('div','badge',b.lbl));
+    });
+    wrap.appendChild(br);
+  }
+
+  const btns=el('div','btns'); btns.style.justifyContent='center';
+  const rb=document.createElement('button');
+  rb.className='biobtn prim'; rb.textContent='[F10] SAVE & RESTART';
+  rb.addEventListener('click', restart);
+  const eb=document.createElement('button');
+  eb.className='biobtn'; eb.textContent='[ESC] DISCARD';
+  eb.addEventListener('click', restart);
+  btns.appendChild(rb); btns.appendChild(eb);
+  wrap.appendChild(btns);
+
+  const hint=el('div','','Press [F10] to save and restart. Press [ESC] to discard all changes.');
+  hint.style.cssText='margin-top:10px;color:var(--gray);font-size:clamp(10px,2.2vw,13px)';
+  wrap.appendChild(hint);
+
+  body.appendChild(wrap);
+}
+
+function restart() {
+  Object.assign(S,{score:0,level:0,lives:4,mistakes:0,correct:0,hints:0,badges:[],results:[]});
+  render();
+}
+</script>
+</body>
+</html>
